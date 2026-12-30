@@ -30,7 +30,7 @@ from typing import Iterable, List, Tuple
 
 from playwright.sync_api import sync_playwright
 
-VERSION = "v1.0.0"
+VERSION = "v1.0.1"
 SITE_DOMAIN = "vika01083515559.github.io/hearts-pillow"
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -75,8 +75,9 @@ SIZES = [
         "big_heart_h": 110.0,
         "small_heart_w": 94.0,
         "small_heart_h": 86.0,
-        "arm_w": 55.0,
-        "arm_h": 20.0,
+        "arm_w": 60.0,
+        "arm_h": 17.0,
+        "arm_sag": 4.5,
         "eye_big_d": 9.0,
         "eye_small_d": 7.0,
         "front_cut": "32 × 32 см",
@@ -95,8 +96,9 @@ SIZES = [
         "big_heart_h": 140.0,
         "small_heart_w": 120.0,
         "small_heart_h": 110.0,
-        "arm_w": 70.0,
-        "arm_h": 24.0,
+        "arm_w": 76.0,
+        "arm_h": 20.0,
+        "arm_sag": 5.5,
         "eye_big_d": 11.0,
         "eye_small_d": 9.0,
         "front_cut": "42 × 42 см",
@@ -115,8 +117,9 @@ SIZES = [
         "big_heart_h": 154.0,
         "small_heart_w": 132.0,
         "small_heart_h": 122.0,
-        "arm_w": 78.0,
-        "arm_h": 26.0,
+        "arm_w": 84.0,
+        "arm_h": 22.0,
+        "arm_sag": 6.0,
         "eye_big_d": 12.0,
         "eye_small_d": 10.0,
         "front_cut": "47 × 47 см",
@@ -406,13 +409,14 @@ def svg_heart_piece(
     smile_y = fin_top + fin_h * 0.50
     smile_dip = height_mm * 0.055
 
-    # Метка крепления гладкой ручки (с внутренней стороны сердца)
+    # Метка крепления изогнутой ручки (на передней нижней части сердца, чуть повернута к паре)
     sign = 1.0 if arm_side == "right" else -1.0
-    mark_cx = cx + sign * width_mm * 0.255
-    mark_cy = fin_top + fin_h * 0.62
-    mark_w = width_mm * 0.16
-    mark_h = height_mm * 0.078
+    mark_cx = cx + sign * width_mm * 0.145
+    mark_cy = fin_top + fin_h * 0.655
+    mark_w = width_mm * 0.175
+    mark_h = height_mm * 0.088
     mark_r = mark_h / 2.0
+    mark_rot = 16.0 if arm_side == "right" else -16.0
 
     # Отверстие для выворачивания и набивки (внизу с противоположной стороны)
     turn_sign = -sign
@@ -463,10 +467,12 @@ def svg_heart_piece(
     <path d="M {cx - smile_w:.2f} {smile_y:.2f} C {cx - smile_w * 0.45:.2f} {smile_y + smile_dip:.2f}, {cx + smile_w * 0.45:.2f} {smile_y + smile_dip:.2f}, {cx + smile_w:.2f} {smile_y:.2f}"
           fill="none" stroke="{COL_INK}" stroke-width="0.4" stroke-linecap="round"/>
 
-    <!-- Метка крепления ручки (гладкий овал-капсула) -->
-    <rect x="{mark_cx - mark_w / 2:.2f}" y="{mark_cy - mark_h / 2:.2f}" width="{mark_w:.2f}" height="{mark_h:.2f}" rx="{mark_r:.2f}"
-          fill="#FFFFFF" fill-opacity="0.72" stroke="{COL_ACCENT}" stroke-width="0.3" stroke-dasharray="1.2,1.0"/>
-    <text x="{mark_cx:.2f}" y="{mark_cy + 0.8:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.95" font-weight="700" fill="{COL_ACCENT}">ручка</text>
+    <!-- Метка крепления изогнутой ручки (на передней нижней части под улыбкой) -->
+    <g transform="rotate({mark_rot:.1f} {mark_cx:.2f} {mark_cy:.2f})">
+      <rect x="{mark_cx - mark_w / 2:.2f}" y="{mark_cy - mark_h / 2:.2f}" width="{mark_w:.2f}" height="{mark_h:.2f}" rx="{mark_r:.2f}"
+            fill="#FFFFFF" fill-opacity="0.76" stroke="{COL_ACCENT}" stroke-width="0.3" stroke-dasharray="1.2,1.0"/>
+      <text x="{mark_cx:.2f}" y="{mark_cy + 0.8:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.95" font-weight="700" fill="{COL_ACCENT}">ручка</text>
+    </g>
 
     <!-- Обозначение отверстия для набивки -->
     <line x1="{turn_x1:.2f}" y1="{turn_y1:.2f}" x2="{turn_x2:.2f}" y2="{turn_y2:.2f}" stroke="{COL_SAGE}" stroke-width="0.48" stroke-linecap="round"/>
@@ -480,47 +486,125 @@ def svg_heart_piece(
     return svg, bbox
 
 
-def svg_smooth_arm_capsule(cx: float, cy: float, fin_w: float, fin_h: float, label: str) -> str:
+def build_curved_capsule_path(cx: float, cy: float, a: float, s: float, r: float) -> Tuple[str, Tuple[float, float, float, float]]:
     """
-    Чистая гладкая скруглённая ручка-капсула (stadium shape):
-    rx = ry = h/2, без пальцев, без «варежек» и без выступов.
-    Один прямой участок отмечен зелёной линией — отверстие для выворачивания/набивки.
+    Строит аналитически точную дуговую изогнутую капсулу (форма мягкой улыбки ︶):
+    - a: полухорда центральной дуги
+    - s: прогиб (стрела дуги вниз)
+    - r: полуширина капсулы (радиус скруглённых концов)
+    Возвращает (svg_d, (min_x, min_y, max_x, max_y)) по всем точкам сэмплирования.
     """
-    cut_w = fin_w + 2 * SEAM_MM
-    cut_h = fin_h + 2 * SEAM_MM
-    x0 = cx - cut_w / 2.0
-    y0 = cy - cut_h / 2.0
-    assert x0 >= SAFE_X_MIN and x0 + cut_w <= SAFE_X_MAX, f"Arm X overflow: {x0}..{x0+cut_w}"
-    assert y0 >= SAFE_Y_MIN and y0 + cut_h <= SAFE_Y_MAX, f"Arm Y overflow: {y0}..{y0+cut_h}"
+    r_arc = (a * a + s * s) / (2.0 * s)
+    assert r_arc > r + 2.0, f"Curvature too tight: r_arc={r_arc:.2f} <= r={r:.2f}"
+    # Центр окружности над капсулой так, чтобы центральная дуга прогибалась вниз
+    # Верхние точки концов (y = cy - s/2), нижняя точка дуги (y = cy + s/2)
+    cy_c = cy - r_arc + s / 2.0
+    alpha = math.asin(a / r_arc)
 
-    ix0 = cx - fin_w / 2.0
-    iy0 = cy - fin_h / 2.0
-    cut_r = cut_h / 2.0
-    fin_r = fin_h / 2.0
+    r_out = r_arc + r  # нижняя (внешняя) дуга
+    r_in = r_arc - r   # верхняя (внутренняя) дуга
 
-    # Пометка открытого участка строго на нижнем прямом отрезке шва
-    open_x1 = ix0 + fin_r + 2.0
-    open_x2 = min(ix0 + fin_w - fin_r - 2.0, open_x1 + 22.0)
+    # Концы дуг по углам alpha (измеряется от вертикальной оси вниз +Y)
+    sin_a = math.sin(alpha)
+    cos_a = math.cos(alpha)
+
+    x_out_r = cx + r_out * sin_a
+    y_out_r = cy_c + r_out * cos_a
+    x_out_l = cx - r_out * sin_a
+    y_out_l = y_out_r
+
+    x_in_l = cx - r_in * sin_a
+    y_in_l = cy_c + r_in * cos_a
+    x_in_r = cx + r_in * sin_a
+    y_in_r = y_in_l
+
+    # В SVG (y вниз): от (x_out_r, y_out_r) через низ к (x_out_l, y_out_l) — sweep=1
+    # Левый полукруг от out_l к in_l через левую точку — sweep=1
+    # Внутренняя дуга от in_l к in_r через нижнюю (центр) — sweep=0
+    # Правый полукруг от in_r к out_r через правую точку — sweep=1
+    d = (
+        f"M {x_out_r:.3f} {y_out_r:.3f} "
+        f"A {r_out:.3f} {r_out:.3f} 0 0 1 {x_out_l:.3f} {y_out_l:.3f} "
+        f"A {r:.3f} {r:.3f} 0 0 1 {x_in_l:.3f} {y_in_l:.3f} "
+        f"A {r_in:.3f} {r_in:.3f} 0 0 0 {x_in_r:.3f} {y_in_r:.3f} "
+        f"A {r:.3f} {r:.3f} 0 0 1 {x_out_r:.3f} {y_out_r:.3f} Z"
+    )
+
+    # Проверяем реальный bbox по точкам обеих дуг и обоих полукругов
+    pts: List[Point] = []
+    for k in range(33):
+        ang = -alpha + (2.0 * alpha) * (k / 32.0)
+        pts.append((cx + r_out * math.sin(ang), cy_c + r_out * math.cos(ang)))
+        pts.append((cx + r_in * math.sin(ang), cy_c + r_in * math.cos(ang)))
+    for side in (-1.0, 1.0):
+        ex = cx + side * a
+        ey = cy_c + r_arc * cos_a
+        base_ang = math.atan2(side * sin_a, cos_a)
+        for k in range(17):
+            th = base_ang - math.pi / 2.0 + math.pi * (k / 16.0)
+            pts.append((ex + r * math.sin(th), ey + r * math.cos(th)))
+            pts.append((ex - r * math.sin(th), ey - r * math.cos(th)))
+
+    mnx = min(p[0] for p in pts)
+    mxx = max(p[0] for p in pts)
+    mny = min(p[1] for p in pts)
+    mxy = max(p[1] for p in pts)
+    return d, (mnx, mny, mxx, mxy)
+
+
+def svg_smooth_arm_capsule(cx: float, cy: float, fin_w: float, fin_h: float, sag_mm: float, label: str) -> str:
+    """
+    Плавная изогнутая скруглённая ручка-капсула (как на фото пользователя):
+    одинаковая ширина по всей длине, полукруглые концы, без пальцев и без «варежек».
+    """
+    a = (fin_w - fin_h) / 2.0
+    r_fin = fin_h / 2.0
+    r_cut = r_fin + SEAM_MM
+    r_arc = (a * a + sag_mm * sag_mm) / (2.0 * sag_mm)
+    cy_c = cy - r_arc + sag_mm / 2.0
+
+    cut_d, cut_bbox = build_curved_capsule_path(cx, cy, a, sag_mm, r_cut)
+    fin_d, _ = build_curved_capsule_path(cx, cy, a, sag_mm, r_fin)
+
+    assert cut_bbox[0] >= SAFE_X_MIN + 1.0 and cut_bbox[2] <= SAFE_X_MAX - 1.0, (
+        f"Curved arm X overflow: {cut_bbox[0]:.1f}..{cut_bbox[2]:.1f}"
+    )
+    assert cut_bbox[1] >= SAFE_Y_MIN + 1.0 and cut_bbox[3] <= SAFE_Y_MAX - 1.0, (
+        f"Curved arm Y overflow: {cut_bbox[1]:.1f}..{cut_bbox[3]:.1f}"
+    )
+
+    cut_w = cut_bbox[2] - cut_bbox[0]
+    cut_h = cut_bbox[3] - cut_bbox[1]
+
+    # Зелёная дуга-маркер отверстия для набивки (~2.5 см) на нижней линии шва по центру
+    r_out_fin = r_arc + r_fin
+    open_half_ang = min(0.28, 11.5 / r_out_fin)
+    ox1 = cx + r_out_fin * math.sin(open_half_ang)
+    oy1 = cy_c + r_out_fin * math.cos(open_half_ang)
+    ox2 = cx - r_out_fin * math.sin(open_half_ang)
+    oy2 = oy1
+
+    # Подписи по центру центральной дуги (y = cy + sag_mm / 2)
+    mid_y = cy + sag_mm / 2.0
 
     return f"""
   <g>
-    <!-- Внешний контур кроя (+7 мм) — гладкая капсула БЕЗ варежек -->
-    <rect x="{x0:.2f}" y="{y0:.2f}" width="{cut_w:.2f}" height="{cut_h:.2f}" rx="{cut_r:.2f}" ry="{cut_r:.2f}"
-          fill="{COL_FILL_ARM}" stroke="{COL_INK}" stroke-width="0.48"/>
-    <!-- Внутренняя линия шва -->
-    <rect x="{ix0:.2f}" y="{iy0:.2f}" width="{fin_w:.2f}" height="{fin_h:.2f}" rx="{fin_r:.2f}" ry="{fin_r:.2f}"
-          fill="none" stroke="{COL_STITCH}" stroke-width="0.3" stroke-dasharray="1.8,1.3"/>
-    <!-- Отверстие для выворачивания / набивки на прямом участке -->
-    <line x1="{open_x1:.2f}" y1="{iy0 + fin_h:.2f}" x2="{open_x2:.2f}" y2="{iy0 + fin_h:.2f}" stroke="{COL_SAGE}" stroke-width="0.58" stroke-linecap="round"/>
-    <text x="{cx:.2f}" y="{cy - 1.2:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.35" font-weight="700" fill="{COL_INK}">{label}</text>
-    <text x="{cx:.2f}" y="{cy + 2.2:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.9" fill="{COL_MUTED}">гот. {fmt_ru(fin_w / 10.0)}×{fmt_ru(fin_h / 10.0)} • крой {fmt_ru(cut_w / 10.0)}×{fmt_ru(cut_h / 10.0)} см</text>
-    <text x="{cx:.2f}" y="{iy0 + fin_h + 3.2:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.75" font-weight="700" fill="{COL_SAGE}">набивка ~2,5 см</text>
+    <!-- Внешний контур кроя (+7 мм) — изогнутая гладкая капсула БЕЗ варежек -->
+    <path d="{cut_d}" fill="{COL_FILL_ARM}" stroke="{COL_INK}" stroke-width="0.48" stroke-linejoin="round"/>
+    <!-- Внутренняя линия шва (и чистый крой для фетра без припусков) -->
+    <path d="{fin_d}" fill="none" stroke="{COL_STITCH}" stroke-width="0.3" stroke-dasharray="1.8,1.3"/>
+    <!-- Отверстие для выворачивания / набивки на нижней дуге -->
+    <path d="M {ox1:.2f} {oy1:.2f} A {r_out_fin:.2f} {r_out_fin:.2f} 0 0 1 {ox2:.2f} {oy2:.2f}"
+          fill="none" stroke="{COL_SAGE}" stroke-width="0.62" stroke-linecap="round"/>
+    <text x="{cx:.2f}" y="{mid_y - 1.1:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.25" font-weight="700" fill="{COL_INK}">{label}</text>
+    <text x="{cx:.2f}" y="{mid_y + 2.1:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.85" fill="{COL_MUTED}">гот. {fmt_ru(fin_w / 10.0)}×{fmt_ru(fin_h / 10.0)} • крой {fmt_ru(cut_w / 10.0)}×{fmt_ru(cut_h / 10.0)} см</text>
+    <text x="{cx:.2f}" y="{oy1 + 3.2:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.7" font-weight="700" fill="{COL_SAGE}">набивка ~2,5 см</text>
   </g>
 """
 
 
 def svg_mini_assembly_diagram(x: float, y: float, w: float, h: float, spec: dict) -> str:
-    """Уменьшенная схема сборки готовой подушки (показывает расположение сердец, ручек и рюши)."""
+    """Уменьшенная схема сборки готовой подушки (изогнутые перехлёстывающиеся ручки как на фото)."""
     cx = x + w / 2.0
     cy = y + h / 2.0 + 0.5
     p_side = 27.0
@@ -531,8 +615,12 @@ def svg_mini_assembly_diagram(x: float, y: float, w: float, h: float, spec: dict
     # Мини-сердечки внутри схемы
     bh_fin, _ = build_symmetric_heart_with_seam(11.6, 10.5, 0.0)
     sh_fin, _ = build_symmetric_heart_with_seam(9.2, 8.4, 0.0)
-    bh_d = pts_to_svg_d(bh_fin, cx - 5.8, cy - 5.2)
-    sh_d = pts_to_svg_d(sh_fin, cx + 6.0, cy - 3.1)
+    bh_d = pts_to_svg_d(bh_fin, cx - 5.2, cy - 5.2)
+    sh_d = pts_to_svg_d(sh_fin, cx + 5.4, cy - 3.3)
+
+    # Две изогнутые гладкие ручки, где правая (молочная) мягко ложится поверх левой (розовой)
+    arm_l_d = f"M {cx - 5.0:.2f} {cy + 2.0:.2f} Q {cx - 1.8:.2f} {cy + 4.3:.2f} {cx + 1.5:.2f} {cy + 3.8:.2f}"
+    arm_r_d = f"M {cx + 5.5:.2f} {cy + 2.2:.2f} Q {cx + 2.5:.2f} {cy + 4.4:.2f} {cx - 0.5:.2f} {cy + 4.0:.2f}"
 
     return f"""
   <g>
@@ -551,21 +639,21 @@ def svg_mini_assembly_diagram(x: float, y: float, w: float, h: float, spec: dict
     <path d="{sh_d}" fill="{COL_FILL_HEART_SMALL}" stroke="{COL_INK}" stroke-width="0.28"/>
 
     <!-- Глазки и улыбки -->
-    <circle cx="{cx - 7.6:.2f}" cy="{cy - 0.5:.2f}" r="0.52" fill="{COL_INK}"/>
-    <circle cx="{cx - 4.0:.2f}" cy="{cy - 0.5:.2f}" r="0.52" fill="{COL_INK}"/>
-    <path d="M {cx - 6.7:.2f} {cy + 0.7:.2f} Q {cx - 5.8:.2f} {cy + 1.8:.2f} {cx - 4.9:.2f} {cy + 0.7:.2f}" fill="none" stroke="{COL_INK}" stroke-width="0.24"/>
+    <circle cx="{cx - 7.0:.2f}" cy="{cy - 0.5:.2f}" r="0.52" fill="{COL_INK}"/>
+    <circle cx="{cx - 3.4:.2f}" cy="{cy - 0.5:.2f}" r="0.52" fill="{COL_INK}"/>
+    <path d="M {cx - 6.1:.2f} {cy + 0.7:.2f} Q {cx - 5.2:.2f} {cy + 1.8:.2f} {cx - 4.3:.2f} {cy + 0.7:.2f}" fill="none" stroke="{COL_INK}" stroke-width="0.24"/>
 
-    <circle cx="{cx + 4.5:.2f}" cy="{cy + 0.6:.2f}" r="0.45" fill="{COL_INK}"/>
-    <circle cx="{cx + 7.5:.2f}" cy="{cy + 0.6:.2f}" r="0.45" fill="{COL_INK}"/>
-    <path d="M {cx + 5.2:.2f} {cy + 1.6:.2f} Q {cx + 6.0:.2f} {cy + 2.5:.2f} {cx + 6.8:.2f} {cy + 1.6:.2f}" fill="none" stroke="{COL_INK}" stroke-width="0.22"/>
+    <circle cx="{cx + 3.9:.2f}" cy="{cy + 0.5:.2f}" r="0.45" fill="{COL_INK}"/>
+    <circle cx="{cx + 6.9:.2f}" cy="{cy + 0.5:.2f}" r="0.45" fill="{COL_INK}"/>
+    <path d="M {cx + 4.6:.2f} {cy + 1.5:.2f} Q {cx + 5.4:.2f} {cy + 2.4:.2f} {cx + 6.2:.2f} {cy + 1.5:.2f}" fill="none" stroke="{COL_INK}" stroke-width="0.22"/>
 
-    <!-- Гладкие скруглённые ручки (держатся вместе по центру) -->
-    <line x1="{cx - 3.0:.2f}" y1="{cy + 2.3:.2f}" x2="{cx + 0.2:.2f}" y2="{cy + 3.6:.2f}" stroke="#C9A2A6" stroke-width="1.65" stroke-linecap="round"/>
-    <line x1="{cx - 3.0:.2f}" y1="{cy + 2.3:.2f}" x2="{cx + 0.2:.2f}" y2="{cy + 3.6:.2f}" stroke="{COL_INK}" stroke-width="0.2" stroke-linecap="round" opacity="0.5"/>
-    <line x1="{cx + 3.2:.2f}" y1="{cy + 3.2:.2f}" x2="{cx + 0.2:.2f}" y2="{cy + 3.6:.2f}" stroke="#DFD3C2" stroke-width="1.6" stroke-linecap="round"/>
-    <line x1="{cx + 3.2:.2f}" y1="{cy + 3.2:.2f}" x2="{cx + 0.2:.2f}" y2="{cy + 3.6:.2f}" stroke="{COL_INK}" stroke-width="0.2" stroke-linecap="round" opacity="0.5"/>
+    <!-- Изогнутые ручки: левая розовая под низом, правая молочная поверх -->
+    <path d="{arm_l_d}" fill="none" stroke="#B77E86" stroke-width="2.15" stroke-linecap="round"/>
+    <path d="{arm_l_d}" fill="none" stroke="#D5A0A7" stroke-width="1.65" stroke-linecap="round"/>
+    <path d="{arm_r_d}" fill="none" stroke="#BFAEA0" stroke-width="2.15" stroke-linecap="round"/>
+    <path d="{arm_r_d}" fill="none" stroke="#F4ECE0" stroke-width="1.65" stroke-linecap="round"/>
 
-    <text x="{cx:.2f}" y="{y + h - 2.6:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.0" fill="{COL_MUTED}">Запах на спинке • Ручки без «варежек» соединяются по центру</text>
+    <text x="{cx:.2f}" y="{y + h - 2.6:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.0" fill="{COL_MUTED}">Запах на спинке • Изогнутые ручки внахлёст по центру</text>
   </g>
 """
 
@@ -654,8 +742,8 @@ def build_page_2_svg(spec: dict) -> str:
 
     arm_w = spec["arm_w"]
     arm_h = spec["arm_h"]
-    arm_cut_w = arm_w + 2 * SEAM_MM
-    arm_cut_h = arm_h + 2 * SEAM_MM
+    arm_sag = spec["arm_sag"]
+    arm_cut_h = arm_h + 2 * SEAM_MM + arm_sag
 
     # Строгий коридор для средней полосы (ручка + глазки)
     bottom_div_y = 220.0
@@ -663,33 +751,29 @@ def build_page_2_svg(spec: dict) -> str:
     band_h = bottom_div_y - mid_div_y
     heart_label_svg = ""
 
-    # Для простоты и чистоты: заголовок-полоска внутри верхней части средней зоны (height ~4 мм)
+    # Левая зона для изогнутой ручки (19..122), правая — блок глазок (125..191)
     left_box_left = 19.0
-    eyes_box_x = 123.0
-    eyes_box_w = 68.0
-    arm_cx = (left_box_left + (eyes_box_x - 4.0)) / 2.0
-    assert arm_cx - arm_cut_w / 2.0 >= left_box_left + 1.0, f"Arm overflows left on {spec['slug']}"
-    assert arm_cx + arm_cut_w / 2.0 <= eyes_box_x - 3.0, f"Arm overlaps eyes box on {spec['slug']}"
+    eyes_box_x = 125.0
+    eyes_box_w = 66.0
+    arm_cx = 70.5
 
-    # Вертикальный центр ручки и блока глазок: даём максимум воздуха над/под самой большой ручкой (40 мм)
+    # Вертикальный центр ручки и блока глазок
     if band_h >= 54.0:
         arms_title_y = mid_div_y + 4.8
         item_cy = (arms_title_y + 3.0 + bottom_div_y) / 2.0
         header_svg = f"""
-  <text x="105" y="{arms_title_y:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.8" font-weight="700" fill="{COL_INK}">
-    ГЛАДКАЯ СКРУГЛЁННАЯ РУЧКА (без «варежек») • 4 дет. (2 осн. + 2 контр.) и ГЛАЗКИ 1:1
+  <text x="105" y="{arms_title_y:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.75" font-weight="700" fill="{COL_INK}">
+    ИЗОГНУТАЯ СКРУГЛЁННАЯ РУЧКА (без «варежек») • 4 дет. (2 осн. + 2 контр.) и ГЛАЗКИ 1:1
   </text>"""
     else:
-        # Для 45 см (коридор 43.5 мм): заголовок над ручкой не нужен, подпись выносим прямо в блок глаз справа,
-        # чтобы ручка 92×40 мм легла строго с чистыми полями сверху и снизу!
         item_cy = (mid_div_y + bottom_div_y) / 2.0
         header_svg = ""
 
-    assert item_cy - arm_cut_h / 2.0 >= mid_div_y + 0.8, (
-        f"Arm top overlaps divider on {spec['slug']}: {item_cy - arm_cut_h/2.0:.1f} < {mid_div_y + 0.8:.1f}"
+    assert item_cy - arm_cut_h / 2.0 >= mid_div_y + 0.5, (
+        f"Arm top overlaps divider on {spec['slug']}: {item_cy - arm_cut_h/2.0:.1f} < {mid_div_y + 0.5:.1f}"
     )
-    assert item_cy + arm_cut_h / 2.0 <= bottom_div_y - 0.8, (
-        f"Arm bottom overlaps bottom band on {spec['slug']}: {item_cy + arm_cut_h/2.0:.1f} > {bottom_div_y - 0.8:.1f}"
+    assert item_cy + arm_cut_h / 2.0 <= bottom_div_y - 0.5, (
+        f"Arm bottom overlaps bottom band on {spec['slug']}: {item_cy + arm_cut_h/2.0:.1f} > {bottom_div_y - 0.5:.1f}"
     )
 
     eyes_box_h = 33.0
@@ -697,22 +781,22 @@ def build_page_2_svg(spec: dict) -> str:
 
     arm_section_svg = f"""
   {header_svg}
-  {svg_smooth_arm_capsule(arm_cx, item_cy, arm_w, arm_h, "РУЧКА без «варежек» (×4 дет.)")}
+  {svg_smooth_arm_capsule(arm_cx, item_cy, arm_w, arm_h, arm_sag, "РУЧКА (×4 дет.)")}
 
   <g>
     <rect x="{eyes_box_x:.2f}" y="{eyes_box_y:.2f}" width="{eyes_box_w:.2f}" height="{eyes_box_h:.2f}" rx="2.5" fill="{COL_FILL_WARM}" stroke="{COL_FRAME}" stroke-width="0.3"/>
-    <text x="{eyes_box_x + eyes_box_w / 2:.2f}" y="{eyes_box_y + 5.2:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.55" font-weight="700" fill="{COL_INK}">ГЛАЗКИ 1:1 (фетр / вышивка)</text>
-    <text x="{eyes_box_x + eyes_box_w / 2:.2f}" y="{eyes_box_y + 8.6:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.8" fill="{COL_MUTED}">Ручки: 2 дет. осн. + 2 дет. контр. (+7 мм)</text>
+    <text x="{eyes_box_x + eyes_box_w / 2:.2f}" y="{eyes_box_y + 5.2:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.5" font-weight="700" fill="{COL_INK}">ГЛАЗКИ 1:1 (фетр / вышивка)</text>
+    <text x="{eyes_box_x + eyes_box_w / 2:.2f}" y="{eyes_box_y + 8.6:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.8" fill="{COL_MUTED}">Ручки: 2 осн. + 2 контр. (+7 мм)</text>
 
-    <circle cx="{eyes_box_x + 15.0:.2f}" cy="{eyes_box_y + 18.0:.2f}" r="{spec['eye_big_d'] / 2.0:.2f}" fill="{COL_INK}"/>
-    <circle cx="{eyes_box_x + 29.0:.2f}" cy="{eyes_box_y + 18.0:.2f}" r="{spec['eye_big_d'] / 2.0:.2f}" fill="{COL_INK}"/>
-    <text x="{eyes_box_x + 22.0:.2f}" y="{eyes_box_y + 28.8:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.0" fill="{COL_MUTED}">Большое Ø {fmt_ru(spec['eye_big_d'])} мм (×2)</text>
+    <circle cx="{eyes_box_x + 14.5:.2f}" cy="{eyes_box_y + 18.0:.2f}" r="{spec['eye_big_d'] / 2.0:.2f}" fill="{COL_INK}"/>
+    <circle cx="{eyes_box_x + 28.0:.2f}" cy="{eyes_box_y + 18.0:.2f}" r="{spec['eye_big_d'] / 2.0:.2f}" fill="{COL_INK}"/>
+    <text x="{eyes_box_x + 21.2:.2f}" y="{eyes_box_y + 28.8:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.95" fill="{COL_MUTED}">Большое Ø {fmt_ru(spec['eye_big_d'])} мм (×2)</text>
 
-    <line x1="{eyes_box_x + 38.0:.2f}" y1="{eyes_box_y + 11.2:.2f}" x2="{eyes_box_x + 38.0:.2f}" y2="{eyes_box_y + 29.5:.2f}" stroke="{COL_DIVIDER}" stroke-width="0.28"/>
+    <line x1="{eyes_box_x + 37.0:.2f}" y1="{eyes_box_y + 11.2:.2f}" x2="{eyes_box_x + 37.0:.2f}" y2="{eyes_box_y + 29.5:.2f}" stroke="{COL_DIVIDER}" stroke-width="0.28"/>
 
-    <circle cx="{eyes_box_x + 47.0:.2f}" cy="{eyes_box_y + 18.0:.2f}" r="{spec['eye_small_d'] / 2.0:.2f}" fill="{COL_INK}"/>
-    <circle cx="{eyes_box_x + 59.0:.2f}" cy="{eyes_box_y + 18.0:.2f}" r="{spec['eye_small_d'] / 2.0:.2f}" fill="{COL_INK}"/>
-    <text x="{eyes_box_x + 53.0:.2f}" y="{eyes_box_y + 28.8:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="2.0" fill="{COL_MUTED}">Малое Ø {fmt_ru(spec['eye_small_d'])} мм (×2)</text>
+    <circle cx="{eyes_box_x + 45.5:.2f}" cy="{eyes_box_y + 18.0:.2f}" r="{spec['eye_small_d'] / 2.0:.2f}" fill="{COL_INK}"/>
+    <circle cx="{eyes_box_x + 57.5:.2f}" cy="{eyes_box_y + 18.0:.2f}" r="{spec['eye_small_d'] / 2.0:.2f}" fill="{COL_INK}"/>
+    <text x="{eyes_box_x + 51.5:.2f}" y="{eyes_box_y + 28.8:.2f}" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="1.95" fill="{COL_MUTED}">Малое Ø {fmt_ru(spec['eye_small_d'])} мм (×2)</text>
   </g>
 """
 

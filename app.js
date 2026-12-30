@@ -1,12 +1,12 @@
 /* ==========================================================================
-   Подушки с объёмными сердечками и рюшей — интерактивная логика (v1.0.0)
+   Подушки с объёмными сердечками и рюшей — интерактивная логика (v1.0.1)
    RU / EN (?lang=) • 8 свотчей тканей • 3 размера PDF A4 • Яндекс.Метрика 114926101
    ========================================================================== */
 
 (function () {
   'use strict';
 
-  const APP_VERSION = 'v1.0.0';
+  const APP_VERSION = 'v1.0.1';
   const YM_COUNTER_ID = 114926101;
   const STORAGE_LANG_KEY = 'craftynook_home_lang_v1';
   const STORAGE_PROGRESS_KEY = 'hearts_pillow_progress_v1';
@@ -254,7 +254,7 @@
           ['Полоса рюши (сгиб пополам)', '1 дет.*', '205 × 12 см'],
           ['Большое 3D-сердце (PDF лист 1)', '2 дет.', '12 × 11 см (крой 13,4×12,4 см)'],
           ['Малое 3D-сердце (PDF лист 2)', '2 дет.', '9,4 × 8,6 см (крой 10,8×10 см)'],
-          ['Гладкие ручки без «варежек»', '4 дет.', '5,5 × 2 см (крой 6,9×3,4 см)'],
+          ['Изогнутые ручки без «варежек»', '4 дет.', '6 × 1,7 см (крой 7,4×3,5 см)'],
           ['Глазки (фетр / вышивка)', '2 пары', 'Ø 9 мм и Ø 7 мм'],
         ],
         materials: [
@@ -268,7 +268,7 @@
       },
       en: {
         detailTitle: 'Size 30 × 30 cm (12 × 12") — Compact',
-        detailSub: 'Sweet nursery or accent chair pillow: both symmetrical hearts and smooth rounded arms fit 1:1 on 2 A4 sheets.',
+        detailSub: 'Sweet nursery or accent chair pillow: both symmetrical hearts and smooth curved arms fit 1:1 on 2 A4 sheets.',
         pdfVal: '2 A4 sheets · 14 mm margins',
         pdfBtn: '↓ Download 30 cm Pattern (PDF, 2 A4 pages)',
         rows: [
@@ -277,7 +277,7 @@
           ['Perimeter ruffle strip (folded)', '×1*', '205 × 12 cm (80.7 × 4.7")'],
           ['Large 3D heart (PDF page 1)', '×2', '12 × 11 cm (cut 13.4×12.4 cm)'],
           ['Small 3D heart (PDF page 2)', '×2', '9.4 × 8.6 cm (cut 10.8×10 cm)'],
-          ['Smooth rounded arms (no mittens)', '×4', '5.5 × 2 cm (cut 6.9×3.4 cm)'],
+          ['Curved rounded arms (no mittens)', '×4', '6 × 1.7 cm (cut 7.4×3.5 cm)'],
           ['Eyes (felt / embroidery)', '2 pairs', 'Ø 9 mm & Ø 7 mm'],
         ],
         materials: [
@@ -306,7 +306,7 @@
           ['Полоса рюши (сгиб пополам)', '1 дет.*', '265 × 14 см'],
           ['Большое 3D-сердце (PDF лист 1)', '2 дет.', '15,2 × 14 см (крой 16,6×15,5 см)'],
           ['Малое 3D-сердце (PDF лист 2)', '2 дет.', '12 × 11 см (крой 13,4×12,4 см)'],
-          ['Гладкие ручки без «варежек»', '4 дет.', '7 × 2,4 см (крой 8,4×3,8 см)'],
+          ['Изогнутые ручки без «варежек»', '4 дет.', '7,6 × 2 см (крой 9×3,9 см)'],
           ['Глазки (фетр / вышивка)', '2 пары', 'Ø 11 мм и Ø 9 мм'],
         ],
         materials: [
@@ -329,7 +329,7 @@
           ['Perimeter ruffle strip (folded)', '×1*', '265 × 14 cm (104.3 × 5.5")'],
           ['Large 3D heart (PDF page 1)', '×2', '15.2 × 14 cm (cut 16.6×15.5 cm)'],
           ['Small 3D heart (PDF page 2)', '×2', '12 × 11 cm (cut 13.4×12.4 cm)'],
-          ['Smooth rounded arms (no mittens)', '×4', '7 × 2.4 cm (cut 8.4×3.8 cm)'],
+          ['Curved rounded arms (no mittens)', '×4', '7.6 × 2 cm (cut 9×3.9 cm)'],
           ['Eyes (felt / embroidery)', '2 pairs', 'Ø 11 mm & Ø 9 mm'],
         ],
         materials: [
@@ -358,7 +358,7 @@
           ['Полоса рюши (сгиб пополам)', '1 дет.*', '295 × 15 см'],
           ['Большое 3D-сердце (PDF лист 1)', '2 дет.', '16,8 × 15,4 см (крой 18,2×16,9 см)'],
           ['Малое 3D-сердце (PDF лист 2)', '2 дет.', '13,2 × 12,2 см (крой 14,6×13,6 см)'],
-          ['Гладкие ручки без «варежек»', '4 дет.', '7,8 × 2,6 см (крой 9,2×4 см)'],
+          ['Изогнутые ручки без «варежек»', '4 дет.', '8,4 × 2,2 см (крой 9,8×4,2 см)'],
           ['Глазки (фетр / вышивка)', '2 пары', 'Ø 12 мм и Ø 10 мм'],
         ],
         materials: [
@@ -381,7 +381,7 @@
           ['Perimeter ruffle strip (folded)', '×1*', '295 × 15 cm (116 × 5.9")'],
           ['Large 3D heart (PDF page 1)', '×2', '16.8 × 15.4 cm (cut 18.2×16.9 cm)'],
           ['Small 3D heart (PDF page 2)', '×2', '13.2 × 12.2 cm (cut 14.6×13.6 cm)'],
-          ['Smooth rounded arms (no mittens)', '×4', '7.8 × 2.6 cm (cut 9.2×4 cm)'],
+          ['Curved rounded arms (no mittens)', '×4', '8.4 × 2.2 cm (cut 9.8×4.2 cm)'],
           ['Eyes (felt / embroidery)', '2 pairs', 'Ø 12 mm & Ø 10 mm'],
         ],
         materials: [
@@ -557,7 +557,7 @@
       heroBack: '← All Patterns',
       heroKicker: 'Home Sewing · Free A4 PDFs (1:1)',
       heroTitle: '3D Hearts Pillow with Ruffle',
-      heroLead: 'A cozy decorative throw pillow featuring two plush 3D stuffed hearts, <strong>smooth rounded arms</strong> (no mitten bumps), and a gathered perimeter ruffle. Download exact vector A4 PDFs in <strong>30, 40, and 45 cm</strong> (12", 16", 18").',
+      heroLead: 'A cozy decorative throw pillow featuring two plush 3D stuffed hearts, <strong>gently curved smooth rounded arms</strong> (no mitten bumps), and a gathered perimeter ruffle. Download exact vector A4 PDFs in <strong>30, 40, and 45 cm</strong> (12", 16", 18").',
       specLabel0: '3 ready sizes',
       specVal0: '30 · 40 · 45 cm (12 · 16 · 18")',
       specLabel1: 'Pattern pieces',
@@ -812,12 +812,14 @@
         <path d="M -6.5,3.5 Q 0,10.5 6.5,3.5" fill="none" stroke="#2d2424" stroke-width="1.9" stroke-linecap="round"/>
       </g>
 
-      <!-- Гладкие скруглённые ручки-капсулы без «варежек» -->
-      <g stroke="#4a3a35" stroke-width="1.6" stroke-linejoin="round">
-        <path d="M 150,204 L 188,219" stroke="${f.armBig}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M 150,204 L 188,219" stroke="#4a3a35" stroke-width="1.3" stroke-linecap="round" opacity="0.22"/>
-        <path d="M 222,213 L 188,219" stroke="${f.armSmall}" stroke-width="13" stroke-linecap="round"/>
-        <path d="M 222,213 L 188,219" stroke="#4a3a35" stroke-width="1.3" stroke-linecap="round" opacity="0.22"/>
+      <!-- Изогнутые скруглённые ручки-капсулы без «варежек» (внахлёст, как на фото) -->
+      <g fill="none" stroke-linecap="round">
+        <!-- Левая ручка (розовая/основная) мягко идёт под правую -->
+        <path d="M 132,213 Q 158,229 190,224" stroke="#4a3a35" stroke-width="18" opacity="0.28"/>
+        <path d="M 132,213 Q 158,229 190,224" stroke="${f.armBig}" stroke-width="15"/>
+        <!-- Правая ручка (молочная/контрастная) плавно ложится поверх -->
+        <path d="M 232,214 Q 207,230 176,225" stroke="#4a3a35" stroke-width="18" opacity="0.30"/>
+        <path d="M 232,214 Q 207,230 176,225" stroke="${f.armSmall}" stroke-width="15"/>
       </g>
     `;
   }

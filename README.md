@@ -1,6 +1,6 @@
 # Подушки с объёмными сердечками и рюшей (`hearts-pillow`)
 
-Версия: **v1.0.0** · Стиль **CraftyNook Home**
+Версия: **v1.0.1** · Стиль **CraftyNook Home**
 
 Опубликованная страница: <https://vika01083515559.github.io/hearts-pillow/>  
 Каталог выкроек: <https://vika01083515559.github.io/>
